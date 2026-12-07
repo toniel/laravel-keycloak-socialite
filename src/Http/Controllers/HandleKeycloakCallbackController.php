@@ -11,6 +11,7 @@ use Toniel\LaravelKeycloakSocialite\Contracts\KeycloakAuthenticatable;
 use Toniel\LaravelKeycloakSocialite\Events\KeycloakAuthenticationFailed;
 use Toniel\LaravelKeycloakSocialite\Events\KeycloakUserAuthenticated;
 use Toniel\LaravelKeycloakSocialite\Events\KeycloakUserCreated;
+use Toniel\LaravelKeycloakSocialite\Support\SessionTracker;
 use Toniel\LaravelKeycloakSocialite\Support\SilentSso;
 
 class HandleKeycloakCallbackController
@@ -116,6 +117,15 @@ class HandleKeycloakCallbackController
 
         if ($idToken) {
             session()->put('keycloak_id_token', $idToken);
+        }
+
+        // Track Laravel session ID for Backchannel Logout on non-DB drivers (redis, file, memcached, etc.)
+        if (session()->isStarted()) {
+            SessionTracker::track(
+                sub: (string) $socialiteUser->getId(),
+                sessionId: session()->getId(),
+                sid: SessionTracker::extractSidFromJwt($idToken),
+            );
         }
 
         // 5. Determine redirect URL (priority: event override → user method → config fallback)

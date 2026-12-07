@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-07
+
+### Added
+
+- Support Backchannel Logout for `redis`, `file`, `memcached`, `dynamodb`, and `array` session drivers (in addition to `database`) via `SessionTracker`, which tracks authenticated Laravel session IDs by Keycloak `sub` and `sid` and destroys them directly through `Session::getHandler()->destroy()` without scanning keys or requiring new migrations.
+- Support surgical single-session logout when Keycloak sends a matching `sid` claim in `logout_token`, falling back to destroying all tracked sessions for `sub`.
+
 ### Documentation
 
 - Explain the IDP `prompt` setting (`select_account`) as the way to stop Google from silently signing a user back in after logout, including why it does not weaken cross-app SSO — the silent check's `prompt=none` and the IDP prompt sit on different hops

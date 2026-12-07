@@ -6,6 +6,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Session;
+use Toniel\LaravelKeycloakSocialite\Support\SessionTracker;
 
 class HandleBackchannelLogoutController
 {
@@ -71,31 +73,27 @@ class HandleBackchannelLogoutController
         $sessionDriver = config('session.driver');
         $userModelClass = config('keycloak-socialite.user_model', 'App\\Models\\User');
 
-        // Find the user by keycloak_id (sub)
-        if (! $sub) {
-            return;
+        $user = null;
+        if ($sub) {
+            $keycloakIdColumn = config('keycloak-socialite.columns.keycloak_id', 'keycloak_id');
+            $user = $userModelClass::where($keycloakIdColumn, $sub)->first();
         }
 
-        $keycloakIdColumn = config('keycloak-socialite.columns.keycloak_id', 'keycloak_id');
-        $user = $userModelClass::where($keycloakIdColumn, $sub)->first();
-
-        if (! $user) {
-            Log::debug('Backchannel logout: user not found locally', ['sub' => $sub]);
-            return;
-        }
-
-        // Database session driver — delete session rows for this user
+        // Database session driver — delete session rows directly by user_id
         if ($sessionDriver === 'database') {
+            if (! $user) {
+                Log::debug('Backchannel logout: user not found locally', ['sub' => $sub]);
+
+                return;
+            }
+
             $table = config('session.table', 'sessions');
             $deleted = DB::table($table)->where('user_id', $user->id)->delete();
 
-            // Also invalidate remember token
-            if (method_exists($user, 'setRememberToken')) {
-                $user->setRememberToken('');
-                $user->save();
-            }
+            $this->clearRememberToken($user);
 
             Log::info('Backchannel logout: destroyed sessions', [
+                'driver' => $sessionDriver,
                 'user_id' => $user->id,
                 'email' => $user->email,
                 'sessions_deleted' => $deleted,
@@ -104,23 +102,40 @@ class HandleBackchannelLogoutController
             return;
         }
 
-        // File session driver — we can't easily find sessions by user_id.
-        // As a fallback, we invalidate the user's remember_token so they
-        // get logged out on next request.
-        if ($sessionDriver === 'file') {
-            $user->update(['remember_token' => null]);
+        // Redis, file, memcached, dynamodb, array — destroy tracked session IDs
+        // via Laravel's configured SessionHandler (no full key scan required).
+        $sessionIds = SessionTracker::pullSessionIds($sub, $sid);
+        $destroyed = 0;
 
-            Log::info('Backchannel logout: invalidated remember_token (file driver)', [
-                'user_id' => $user->id,
-            ]);
+        if ($sessionIds !== []) {
+            $handler = Session::getHandler();
 
-            return;
+            foreach ($sessionIds as $sessionId) {
+                if ($handler->destroy($sessionId)) {
+                    $destroyed++;
+                }
+            }
         }
 
-        // For other drivers (redis, memcached), similar approach
-        Log::debug('Backchannel logout: session driver not fully supported for backchannel', [
+        if ($user) {
+            $this->clearRememberToken($user);
+        }
+
+        Log::info('Backchannel logout: destroyed tracked sessions', [
             'driver' => $sessionDriver,
+            'sub' => $sub,
+            'sid' => $sid,
+            'user_id' => $user?->id,
+            'sessions_deleted' => $destroyed,
         ]);
+    }
+
+    protected function clearRememberToken(object $user): void
+    {
+        if (method_exists($user, 'setRememberToken')) {
+            $user->setRememberToken('');
+            $user->save();
+        }
     }
 
     /**
