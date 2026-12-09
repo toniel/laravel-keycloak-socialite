@@ -26,6 +26,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Force Redirect URL on Interactive Login
+    |--------------------------------------------------------------------------
+    |
+    | When true, interactive logins always redirect to `redirect_url` (ignoring
+    | any stored `url.intended`). Useful when every app in an SSO ecosystem
+    | should land users on a central portal (e.g. HRMIS) after explicit login.
+    |
+    | Silent SSO checks (`prompt=none`) are intentionally unaffected so users
+    | opening another app stay on the page they requested.
+    |
+    */
+    'force_redirect_url' => env('KEYCLOAK_FORCE_REDIRECT_URL', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Identity Provider Hint
     |--------------------------------------------------------------------------
     |

@@ -134,6 +134,12 @@ class HandleKeycloakCallbackController
 
         SilentSso::forgetAttempt();
 
+        if (! $wasSilent && config('keycloak-socialite.force_redirect_url', false)) {
+            session()->forget('url.intended');
+
+            return redirect()->to($redirectUrl);
+        }
+
         return redirect()->intended($redirectUrl);
     }
 
