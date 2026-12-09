@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] — 2026-12-09
+
+### Added
+
+- Added `force_redirect_url` config option (`KEYCLOAK_FORCE_REDIRECT_URL`, default `false`). When enabled, interactive SSO logins ignore `url.intended` and always redirect to `redirect_url` (including external portal URLs such as HRMIS), while Silent SSO checks (`prompt=none`) still honor `url.intended` so cross-app navigation is uninterrupted.
+
 ## [1.5.0] — 2026-12-07
 
 ### Added
