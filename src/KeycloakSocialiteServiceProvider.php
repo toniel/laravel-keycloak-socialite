@@ -2,10 +2,13 @@
 
 namespace Toniel\LaravelKeycloakSocialite;
 
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Socialite\Facades\Socialite;
 use SocialiteProviders\Manager\SocialiteWasCalled;
@@ -54,12 +57,38 @@ class KeycloakSocialiteServiceProvider extends ServiceProvider
             });
         }, -10); // priority -10 :: runs AFTER the default listener, so ours wins
 
+        $this->registerRateLimiter();
+
         // Load routes (if enabled in config)
         if (config('keycloak-socialite.routes.enabled', true)) {
             $this->loadRoutesFrom(__DIR__ . '/../routes/web.php');
         }
 
         $this->registerSilentSsoMiddleware();
+    }
+
+    /**
+     * Register the default named rate limiter for SSO routes unless the host
+     * application has already defined one with the same name.
+     */
+    protected function registerRateLimiter(): void
+    {
+        if (! config('keycloak-socialite.rate_limiting.enabled', true)) {
+            return;
+        }
+
+        $limiterName = (string) config('keycloak-socialite.rate_limiting.limiter', 'keycloak-sso');
+
+        if (RateLimiter::limiter($limiterName) !== null) {
+            return;
+        }
+
+        $maxAttempts = max(1, (int) config('keycloak-socialite.rate_limiting.max_attempts', 15));
+        $decayMinutes = max(1, (int) config('keycloak-socialite.rate_limiting.decay_minutes', 1));
+
+        RateLimiter::for($limiterName, function (Request $request) use ($maxAttempts, $decayMinutes) {
+            return Limit::perMinutes($decayMinutes, $maxAttempts)->by($request->ip());
+        });
     }
 
     /**

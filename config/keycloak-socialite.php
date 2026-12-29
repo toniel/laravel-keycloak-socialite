@@ -203,4 +203,28 @@ return [
         'backchannel_enabled' => env('KEYCLOAK_BACKCHANNEL_LOGOUT', true),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Rate Limiting
+    |--------------------------------------------------------------------------
+    |
+    | Protects the SSO redirect, callback, and silent-check endpoints against
+    | request flooding per client IP. Logout and backchannel-logout are left
+    | unthrottled so users can always sign out and Keycloak server-to-server
+    | callbacks are never blocked.
+    |
+    | enabled:       Enable or disable the built-in throttle middleware.
+    | limiter:       Named RateLimiter registered by the package (or a custom
+    |                limiter defined by the host application).
+    | max_attempts:  Maximum requests allowed per decay_minutes per IP.
+    | decay_minutes: Decay window in minutes.
+    |
+    */
+    'rate_limiting' => [
+        'enabled'       => env('KEYCLOAK_RATE_LIMIT_ENABLED', true),
+        'limiter'       => env('KEYCLOAK_RATE_LIMITER', 'keycloak-sso'),
+        'max_attempts'  => (int) env('KEYCLOAK_RATE_LIMIT_MAX_ATTEMPTS', 15),
+        'decay_minutes' => (int) env('KEYCLOAK_RATE_LIMIT_DECAY_MINUTES', 1),
+    ],
+
 ];
