@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] — 2026-12-29
+
+### Added
+
+- Built-in configurable per-IP rate limiting for SSO authentication endpoints (`redirect`, `callback`, and `silent-check`), enabled by default at `15` requests per minute per client IP via the `keycloak-sso` named `RateLimiter`.
+- New `rate_limiting` configuration block in `config/keycloak-socialite.php` (`KEYCLOAK_RATE_LIMIT_ENABLED`, `KEYCLOAK_RATE_LIMITER`, `KEYCLOAK_RATE_LIMIT_MAX_ATTEMPTS`, `KEYCLOAK_RATE_LIMIT_DECAY_MINUTES`). Host applications can override the named `RateLimiter` in their own service provider without being overwritten.
+- Logout (`logout.keycloak`) and Backchannel Logout (`login.keycloak.backchannel-logout`) routes remain unthrottled so users can always sign out and Keycloak server-to-server callbacks are never blocked.
+
 ## [1.6.0] — 2026-12-09
 
 ### Added
