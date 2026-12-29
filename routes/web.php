@@ -7,16 +7,22 @@ use Toniel\LaravelKeycloakSocialite\Http\Controllers\HandleKeycloakLogoutControl
 use Toniel\LaravelKeycloakSocialite\Http\Controllers\RedirectToKeycloakController;
 use Toniel\LaravelKeycloakSocialite\Http\Controllers\SilentSsoCheckController;
 
-Route::middleware(['web'])->group(function () {
+$ssoThrottle = config('keycloak-socialite.rate_limiting.enabled', true)
+    ? ['throttle:'.config('keycloak-socialite.rate_limiting.limiter', 'keycloak-sso')]
+    : [];
+
+Route::middleware(['web'])->group(function () use ($ssoThrottle) {
     Route::get(
         config('keycloak-socialite.routes.redirect', 'auth/keycloak'),
         RedirectToKeycloakController::class
-    )->name(config('keycloak-socialite.routes.redirect_as', 'login.keycloak'));
+    )->middleware($ssoThrottle)
+     ->name(config('keycloak-socialite.routes.redirect_as', 'login.keycloak'));
 
     Route::get(
         config('keycloak-socialite.routes.callback', 'auth/keycloak/callback'),
         HandleKeycloakCallbackController::class
-    )->name(config('keycloak-socialite.routes.callback_as', 'login.keycloak.callback'));
+    )->middleware($ssoThrottle)
+     ->name(config('keycloak-socialite.routes.callback_as', 'login.keycloak.callback'));
 
     Route::get(
         config('keycloak-socialite.routes.logout', 'auth/keycloak/logout'),
@@ -37,7 +43,8 @@ Route::middleware(['web'])->group(function () {
     Route::get(
         config('keycloak-socialite.silent_sso.route', 'auth/keycloak/silent-check'),
         SilentSsoCheckController::class
-    )->name(config('keycloak-socialite.silent_sso.route_as', 'login.keycloak.silent-check'));
+    )->middleware($ssoThrottle)
+     ->name(config('keycloak-socialite.silent_sso.route_as', 'login.keycloak.silent-check'));
 });
 
 /*
